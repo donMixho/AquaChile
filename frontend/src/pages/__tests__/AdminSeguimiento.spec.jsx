@@ -131,7 +131,7 @@ describe('Admin: seguimiento', () => {
       expect(screen.queryByText('María José Silva')).toBeNull();
     });
 
-    it('asigna un responsable al elegirlo, sin botón de guardar, y ofrece solo personas con acceso.', async () => {
+    it('asigna un responsable al elegirlo, al guardar, y ofrece solo personas con acceso.', async () => {
       const update = jasmine.createSpy('update').and.callFake((valores) => ({
         eq: () => ({ select: () => ({ single: () => Promise.resolve({ data: { ...conAsignacion[0], ...valores }, error: null }) }) })
       }));
@@ -146,6 +146,7 @@ describe('Admin: seguimiento', () => {
       expect(opciones).not.toContain('Cami Paz (inactivo)');
 
       fireEvent.change(lista, { target: { value: 'r1' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar asignación' }));
 
       await esperar(() => update.calls.allArgs().some(([v]) => v.reclutador_id === 'r1'));
       await esperar(() => screen.getByLabelText('Responsable').value === 'r1');
@@ -164,6 +165,7 @@ describe('Admin: seguimiento', () => {
       expect([...lista.options].map((o) => o.textContent)).toEqual(['Sin solicitud', 'Turno noche']);
 
       fireEvent.change(lista, { target: { value: '7' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar asignación' }));
 
       await esperar(() => update.calls.allArgs().some(([v]) => v.solicitud_id === 7));
     });

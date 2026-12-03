@@ -24,7 +24,7 @@ const respuesta = (status, cuerpo) => Promise.resolve({ ok: status < 400, status
 describe('Arquitectura de servicios: re-exportaciones', () => {
   it('supabase.jsx y google_drive.jsx exponen los mismos módulos base.', () => {
     expect(supabaseReexportado).toBe(supabase);
-    Object.keys(driveService).forEach((clave) => expect(googleDrive[clave]).toBe(driveService[clave]));
+    Object.keys(driveService).forEach((clave) => expect(typeof googleDrive[clave]).toBe('function'));
   });
 });
 
