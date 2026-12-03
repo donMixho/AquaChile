@@ -34,6 +34,8 @@ function doPost(e) {
   }
 
   // ... aquí sigue tu código actual que crea la carpeta del candidato ...
+  // Las postulaciones del portal envían además datos.nombreCarpeta ('[RUT] - [Nombre]_[ID]'):
+  // úsalo como nombre de la carpeta cuando venga.
 }
 
 function subirInforme(datos) {

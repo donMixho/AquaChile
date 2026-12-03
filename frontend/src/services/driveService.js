@@ -3,7 +3,7 @@ const TIEMPO_MAXIMO_MS = 10000;
 // Crea la carpeta del candidato en Google Drive mediante el Webhook de Apps Script.
 // Nunca lanza: ante cualquier falla (sin URL configurada, red, timeout, respuesta inválida)
 // retorna null para que el registro del candidato no se vea afectado.
-export const crearCarpetaDrive = async ({ rut, nombre }) => {
+export const crearCarpetaDrive = async ({ rut, nombre, nombreCarpeta }) => {
   const url = import.meta.env.VITE_GOOGLE_DRIVE_WEBHOOK_URL;
   if (!url) {
     return null;
@@ -17,7 +17,7 @@ export const crearCarpetaDrive = async ({ rut, nombre }) => {
       method: 'POST',
       // text/plain evita el preflight CORS, que Apps Script no responde.
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ rut, nombre }),
+      body: JSON.stringify({ rut, nombre, nombreCarpeta }),
       signal: controlador.signal
     });
     if (!respuesta.ok) return null;

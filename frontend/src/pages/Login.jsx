@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import LogoAquaChile from '../components/LogoAquaChile';
 
@@ -102,6 +102,17 @@ const Login = () => {
             {enviando ? 'Ingresando...' : 'Ingresar'}
           </button>
         </form>
+
+        <p className="mb-0 mt-5 border-t border-gray-200 pt-4 text-center text-sm">
+          <Link to="/ofertas" className="font-bold text-orange-700 hover:underline">
+            Ver ofertas laborales disponibles
+          </Link>
+        </p>
+        <p className="mb-0 mt-2 text-center text-xs">
+          <Link to="/api-docs" className="text-gray-600 hover:underline">
+            Documentación de la API (OpenAPI)
+          </Link>
+        </p>
       </div>
     </div>
   );

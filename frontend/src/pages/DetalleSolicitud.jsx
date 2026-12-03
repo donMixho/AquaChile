@@ -6,6 +6,8 @@ import { IconoEvaluar } from '../components/Iconos';
 import { obtenerSolicitudPorId } from '../services/solicitudesService';
 import Alerta from '../components/Alerta';
 import InsigniaSolicitud from '../components/InsigniaSolicitud';
+import BotonPublicacion from '../components/BotonPublicacion';
+import { formatearSueldo } from '../utils/oferta';
 
 const Dato = ({ etiqueta, children }) => (
   <div>
@@ -16,7 +18,9 @@ const Dato = ({ etiqueta, children }) => (
 
 const DetalleSolicitud = () => {
   const { id } = useParams();
-  const puedeEvaluar = usePuede()(PERMISOS.EVALUAR);
+  const puede = usePuede();
+  const puedeEvaluar = puede(PERMISOS.EVALUAR);
+  const puedeGestionar = puede(PERMISOS.CREAR_SOLICITUD);
   const [solicitud, setSolicitud] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState('');
@@ -81,10 +85,32 @@ const DetalleSolicitud = () => {
             <Dato etiqueta="Fecha">
               {solicitud.created_at ? new Date(solicitud.created_at).toLocaleDateString('en-CA') : '—'}
             </Dato>
+            <Dato etiqueta="Ubicación">{solicitud.ubicacion || 'Por definir'}</Dato>
+            <Dato etiqueta="Modalidad">{solicitud.modalidad || 'Por definir'}</Dato>
+            <Dato etiqueta="Rango salarial">{formatearSueldo(solicitud.sueldo_min, solicitud.sueldo_max)}</Dato>
+            <Dato etiqueta="Portal público">{solicitud.publicada ? 'Publicada' : 'No publicada'}</Dato>
             <div className="sm:col-span-2">
               <Dato etiqueta="Descripción">{solicitud.descripcion || 'Sin descripción.'}</Dato>
             </div>
+            {[['Funciones principales', solicitud.funciones], ['Requisitos', solicitud.requisitos], ['Beneficios', solicitud.beneficios]]
+              .filter(([, texto]) => texto)
+              .map(([etiqueta, texto]) => (
+                <div key={etiqueta} className="whitespace-pre-line sm:col-span-2">
+                  <Dato etiqueta={etiqueta}>{texto}</Dato>
+                </div>
+              ))}
           </dl>
+          {puedeGestionar && (
+            <div className="mt-6 flex flex-wrap items-start gap-3 border-t border-slate-200 pt-4">
+              <Link
+                to={`/solicitudes/${solicitud.id}/editar`}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-700 no-underline hover:bg-slate-50"
+              >
+                Editar oferta
+              </Link>
+              <BotonPublicacion solicitud={solicitud} onCambio={setSolicitud} />
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -6,6 +6,7 @@ import { obtenerSolicitudes } from '../services/solicitudesService';
 import BarrasHorizontales from '../components/BarrasHorizontales';
 import Alerta from '../components/Alerta';
 import InsigniaSolicitud from '../components/InsigniaSolicitud';
+import FormularioMensaje from '../components/FormularioMensaje';
 
 const COLOR_ESTADO = {
   Pendiente: { barra: 'bg-aqua-orange', texto: 'text-orange-700' },
@@ -276,6 +277,8 @@ const AdminResumen = () => {
           />
         )}
       </div>
+
+      <FormularioMensaje />
     </div>
   );
 };

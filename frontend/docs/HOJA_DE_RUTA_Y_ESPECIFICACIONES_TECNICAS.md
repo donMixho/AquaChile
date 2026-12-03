@@ -3,6 +3,12 @@
 **Módulo:** Documentación Técnica de Expansión y Arquitectura de Backend  
 **Ubicación:** `/docs/HOJA_DE_RUTA_Y_ESPECIFICACIONES_TECNICAS.md`
 
+> **Arquitectura vigente (diciembre 2026):** la arquitectura implementada (portal público de ofertas, storage
+> privado de CVs, RLS, JWT de Supabase Auth, Edge Functions, contrato OpenAPI en `/api-docs` y guardrails éticos de IA)
+> está descrita en **[DOCUMENTO_TECNICO_INTEGRACION.md](DOCUMENTO_TECNICO_INTEGRACION.md)**, con el contrato en
+> [openapi.yaml](openapi.yaml). Las secciones de este documento que mencionan Spring Boot, JPA/Hibernate, Apache POI o
+> el despliegue con tres contenedores son **hoja de ruta** (evolución posible), no el estado actual.
+
 ---
 
 ## 1. Sistema de Control de Acceso Basado en Roles (RBAC) y Autenticación
@@ -90,7 +96,10 @@ Para evitar errores comunes de corrupción de caracteres (tildes, letras "ñ", s
 
 ## 5. Diseño del Modelo de Datos Relacional (Entidades Principales)
 
-El Backend modelará la información mediante el framework JPA/Hibernate sobre las siguientes entidades relacionales claves:
+> **Hoja de ruta.** El modelo vigente son las tablas de Supabase `solicitudes`, `candidatos`, `evaluaciones`,
+> `perfiles` y `log_auditoria` (esquemas en [openapi.yaml](openapi.yaml) y migraciones `docs/*.sql`).
+
+Si se migra a un backend propio, este modelaría la información con JPA/Hibernate sobre las siguientes entidades:
 
 ```
 +--------------------+  1:N  +-----------------------+
@@ -119,6 +128,9 @@ El Backend modelará la información mediante el framework JPA/Hibernate sobre l
 ---
 
 ## 6. Arquitectura de Despliegue y Orquestación (Docker Compose)
+
+> **Hoja de ruta.** Hoy el `docker-compose.yml` solo levanta PostgreSQL para desarrollo local; la aplicación usa
+> Supabase gestionado y el frontend se ejecuta con Vite (`iniciar.bat`).
 
 Para garantizar que el sistema corra de manera idéntica en cualquier equipo (desarrollo local, servidores de prueba de la universidad o infraestructura cloud de AquaChile), se define la siguiente orquestación de contenedores mediante `docker-compose.yml`:
 

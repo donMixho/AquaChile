@@ -129,6 +129,24 @@ const AsistenteChat = () => {
             </div>
           </header>
 
+          <div role="note" className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-950">
+            <p className="m-0 font-bold">
+              Apoyo orientativo de IA: No toma decisiones automáticas de contratación o descarte. Requiere revisión humana
+              obligatoria.
+            </p>
+            <details className="mt-1">
+              <summary className={`cursor-pointer font-semibold ${foco}`}>Criterios y limitaciones</summary>
+              <p className="m-0 mt-1">
+                <strong>Criterios utilizados:</strong> experiencia declarada, estado del proceso, adecuación al cargo,
+                disponibilidad y turnos registrados.
+              </p>
+              <p className="m-0 mt-1">
+                <strong>Limitaciones:</strong> se basa únicamente en antecedentes registrados (los CV pueden estar
+                recortados); no evalúa habilidades blandas no documentadas, no verifica la información y puede equivocarse.
+              </p>
+            </details>
+          </div>
+
           <div role="log" aria-live="polite" className="flex flex-1 flex-col gap-3 overflow-y-auto bg-aqua-light px-4 py-4 text-sm">
             <p className="m-0 max-w-[85%] rounded-2xl rounded-bl-sm bg-white px-3 py-2 text-gray-800 shadow-sm">
               {BIENVENIDA[rol]}

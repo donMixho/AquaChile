@@ -8,6 +8,8 @@ import { usePuede } from '../context/AuthContext';
 import { PERMISOS } from '../context/permisos';
 import Alerta from '../components/Alerta';
 import BotonInformePdf from '../components/BotonInformePdf';
+import EnlaceCv from '../components/EnlaceCv';
+import BandejaMensajes from '../components/BandejaMensajes';
 import { iniciales } from '../utils/nombre';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -63,9 +65,9 @@ const ResumenEntrevista = ({ candidato, evaluacion, solicitud }) => {
       )}
       {evaluacion && <BotonInformePdf candidato={candidato} solicitud={solicitud} />}
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        {candidato.cv_url && (
-          <a href={candidato.cv_url} target="_blank" rel="noreferrer" className="font-semibold text-orange-700 hover:underline">Ver currículum</a>
-        )}
+        <EnlaceCv candidato={candidato}>
+          {(url) => <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-orange-700 hover:underline">Ver currículum</a>}
+        </EnlaceCv>
         {candidato.drive_folder_url && (
           <a href={candidato.drive_folder_url} target="_blank" rel="noreferrer" className="font-semibold text-orange-700 hover:underline">Carpeta en Drive</a>
         )}
@@ -195,8 +197,10 @@ const Aptos = () => {
         <p className="m-0 mt-1 text-sm text-gray-600" aria-live="polite">{resumen}</p>
       </header>
 
+      <BandejaMensajes rol="operaciones" />
+
       {errorCarga && <Alerta>{errorCarga}</Alerta>}
-      {aviso && <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>}
+      {aviso &&<Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>}
       {!cargando && !errorCarga && aptos.length > 0 && !hayDecision && (
         <Alerta>
           Para registrar decisiones falta ejecutar <code>docs/migracion_decision_operaciones.sql</code> en Supabase.

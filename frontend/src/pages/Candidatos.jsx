@@ -6,6 +6,7 @@ import BotonIcono from '../components/BotonIcono';
 import Alerta from '../components/Alerta';
 import Modal, { BotonModal } from '../components/Modal';
 import InsigniaEstado from '../components/InsigniaEstado';
+import EnlaceCv from '../components/EnlaceCv';
 import { AuthContext, usePuede } from '../context/AuthContext';
 import { PERMISOS, ROLES } from '../context/permisos';
 import { IconoEditar, IconoEvaluar, IconoVer } from '../components/Iconos';
@@ -250,11 +251,9 @@ const Candidatos = () => {
                 <td className="px-5 py-4"><InsigniaEstado candidato={c} /></td>
                 <td className="px-5 py-4 text-gray-700">{c.email}</td>
                 <td className="px-5 py-4">
-                  {c.cv_url ? (
-                    <BotonIcono icono={IconoVer} etiqueta={`Ver CV de ${c.nombre}`} tono="gris" href={c.cv_url} />
-                  ) : (
-                    <span className="text-gray-500 text-xs">Sin adjunto</span>
-                  )}
+                  <EnlaceCv candidato={c} sinCv={<span className="text-gray-500 text-xs">Sin adjunto</span>}>
+                    {(url) => <BotonIcono icono={IconoVer} etiqueta={`Ver CV de ${c.nombre}`} tono="gris" href={url} />}
+                  </EnlaceCv>
                   {c.drive_folder_url && (
                     <a
                       href={c.drive_folder_url}

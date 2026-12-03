@@ -192,6 +192,13 @@ export const subirCurriculum = async (archivo, rut) => {
   return { ruta, url: data.publicUrl };
 };
 
+// Los CV del portal público están en un bucket privado: se abren con un enlace firmado temporal.
+export const obtenerUrlCvPrivado = async (ruta) => {
+  const { data, error } = await supabase.storage.from('cvs').createSignedUrl(ruta, 3600);
+  if (error) throw error;
+  return data.signedUrl;
+};
+
 // La carpeta de Drive es opcional y se crea en segundo plano (fire-and-forget): el registro no
 // espera al webhook. Si la carpeta no se crea o no se puede guardar el enlace, el candidato
 // queda registrado igual (sin drive_folder_url). Nunca lanza ni deja una promesa rechazada.

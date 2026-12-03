@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Alerta from '../components/Alerta';
+import EnlaceCv from '../components/EnlaceCv';
 import InsigniaEstado from '../components/InsigniaEstado';
 import { actualizarEstadoCandidato, obtenerCandidatoPorId } from '../services/candidatosService';
 
@@ -115,13 +116,13 @@ const DetalleEvaluacion = () => {
             </p>
             <p className="my-1">
               <strong className="text-aqua-blue">Curriculum Vitae:</strong>{' '}
-              {candidato.cv_url ? (
-                <a href={candidato.cv_url} target="_blank" rel="noreferrer" className="font-semibold text-orange-700 hover:underline">
-                  Descargar CV
-                </a>
-              ) : (
-                'No adjunto'
-              )}
+              <EnlaceCv candidato={candidato} sinCv="No adjunto">
+                {(url) => (
+                  <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-orange-700 hover:underline">
+                    Descargar CV
+                  </a>
+                )}
+              </EnlaceCv>
             </p>
           </>
         )}

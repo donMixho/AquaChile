@@ -5,7 +5,7 @@
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Auth_%7C_PostgreSQL_%7C_RLS-3ECF8E?logo=supabase&logoColor=white)
 ![Google Drive](https://img.shields.io/badge/Google_Drive-Apps_Script_Webhook-4285F4?logo=googledrive&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-229_passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-316_passing-brightgreen)
 ![Karma](https://img.shields.io/badge/Karma-Jasmine-green)
 
 ## 🏢 1. Introducción y Guía de Instalación
@@ -403,13 +403,47 @@ supabase secrets set LLM_API_URL=https://api.openai.com/v1/chat/completions LLM_
 ```
 Sin `LLM_API_KEY` el chat muestra que el asistente aún no está configurado y el resto de la aplicación no se ve afectado.
 
+**Criterios explícitos, limitaciones y revisión humana.** El asistente ordena y resume según criterios visibles (experiencia declarada, estado del proceso, competencias evaluadas y texto del CV); no puntúa personas por características protegidas ni toma decisiones. Sus respuestas pueden ser incompletas si el CV no se pudo leer o la información no está registrada. **Toda recomendación requiere revisión humana obligatoria**: la decisión final siempre la registra una persona (reclutador u Operaciones) y queda en la auditoría.
+
+## 🌐 Portal público de ofertas y postulación sin login
+
+- **`/ofertas`**: listado público de las solicitudes de cargo publicadas (el admin las publica u oculta con `BotonPublicacion`).
+- **`/ofertas/:id/postular`**: formulario sin cuenta, con validación de **RUT por Módulo 11**, correo, teléfono chileno y CV (PDF/DOC/DOCX, máx. 5 MB).
+- El CV se guarda en un **bucket privado** de Supabase Storage; el equipo lo abre con URL firmada temporal (`EnlaceCv`). Migración: `docs/migracion_portal_ofertas.sql`.
+
+## 📘 Documentación de la API (`/api-docs`)
+
+Especificación **OpenAPI 3.0.3** en `docs/openapi.yaml`, navegable de forma interactiva en `/api-docs` (tablas, Edge Functions, esquemas y códigos de error). Detalle de integración en `docs/DOCUMENTO_TECNICO_INTEGRACION.md` y guía de uso en `docs/MANUAL_USUARIO.md`.
+
+## ✉️ Mensajería interna Admin → Equipo
+
+Desde el **Resumen de gestión**, el admin envía un mensaje o tarea a *Reclutamiento*, *Operaciones* o *Todo el equipo*. Cada destinatario lo ve en un bloque compacto **«Mensajes de Jefatura / Admin»** en su inicio (`Mi bandeja` / `Aptos por decidir`) y puede marcarlo como leído. Tabla `mensajes_internos` con RLS (`docs/migracion_mensajes.sql`); si la tabla aún no existe, el servicio usa `localStorage` como respaldo para que la demo nunca falle.
+
+## 📄 Informes PDF duales y auditoría
+
+- **Informe dual (Ley 21.719 de protección de datos personales):** versión **interna** completa (competencias, observaciones, dictamen) y versión **para el candidato** sin observaciones internas, aplicando minimización y finalidad.
+- **Auditoría inalterable:** tabla alimentada por triggers, sin `UPDATE`/`DELETE` permitidos; solo el admin la consulta en `/auditoria`.
+
+## 🧩 Arquitectura de servicios estandarizada
+
+| Servicio (`src/services/`) | Rol | Sin configuración |
+| :--- | :--- | :--- |
+| `supabase.jsx` | Re-exporta el cliente de `supabaseClient.js` | Error claro si faltan las variables |
+| `google_drive.jsx` | Re-exporta `driveService.js` (carpetas e informes vía Apps Script) | Omite la subida sin bloquear |
+| `google_calendar.jsx` | Agenda entrevista/Meet con `fecha_hora` y correo del candidato vía `VITE_CALENDAR_WEBHOOK_URL` | Modo respaldo: enlace prellenado de Google Calendar |
+| `llm.jsx` | Cliente de la Edge Function `asistente-candidatos` | Mensaje «asistente no configurado» |
+| `resend.jsx` | Correos transaccionales con Resend (`VITE_RESEND_API_KEY`) y plantillas | Respuesta simulada (`simulado: true`) |
+| `mensajesService.js` | Mensajería interna | Respaldo en `localStorage` |
+
+**Migraciones SQL nuevas:** `docs/migracion_portal_ofertas.sql`, `docs/migracion_mensajes.sql` (además de las existentes de perfiles, asignación, auditoría y `cv_texto`).
+
 ## 🧪 8. Pruebas Unitarias y Calidad
 
-El proyecto cuenta con **269 pruebas unitarias** que pasan en verde, ejecutadas con **Karma + Jasmine** y React Testing Library. Cubren páginas, componentes, servicios, validación de RUT y teléfono, y el control de roles: la estructura y el inicio de cada rol, los permisos del admin, el reclutador y Operaciones, la asignación, la entrevista con autoguardado, la decisión de Operaciones, la gestión del equipo el registro de auditoría, la generación del informe PDF, la subida a Drive y los mensajes cuando falta una migración.
+El proyecto cuenta con **316 pruebas unitarias** que pasan en verde, ejecutadas con **Karma + Jasmine** y React Testing Library. Cubren páginas, componentes, servicios, validación de RUT y teléfono, y el control de roles: la estructura y el inicio de cada rol, los permisos del admin, el reclutador y Operaciones, la asignación, la entrevista con autoguardado, la decisión de Operaciones, la gestión del equipo el registro de auditoría, la generación del informe PDF, la subida a Drive, el portal público y la postulación, la documentación OpenAPI, la mensajería interna, los servicios de Calendar y Resend (con modo respaldo) y los mensajes cuando falta una migración.
 
 | Comando | Descripción |
 | :--- | :--- |
-| `npm test` | Ejecuta las 269 pruebas unitarias en Chrome Headless y genera la cobertura. |
+| `npm test` | Ejecuta las 316 pruebas unitarias en Chrome Headless y genera la cobertura. |
 | `npm run lint` | Análisis estático con ESLint (0 errores y 0 advertencias). |
 | `npm run build` | Compilación de producción con Vite. |
 | `npm run capturas` | Regenera las capturas del README con datos de muestra (requiere Chrome). |

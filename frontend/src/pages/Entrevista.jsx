@@ -6,6 +6,7 @@ import { obtenerSolicitudPorId } from '../services/solicitudesService';
 import { finalizarEvaluacion, guardarBorrador, obtenerEvaluacion } from '../services/evaluacionesService';
 import Alerta from '../components/Alerta';
 import InsigniaEstado from '../components/InsigniaEstado';
+import EnlaceCv from '../components/EnlaceCv';
 import { descargarInformePdf, prepararInformeParaSubir } from '../utils/informePdf';
 import { subirInformeDrive } from '../services/driveService';
 
@@ -301,11 +302,9 @@ const Entrevista = () => {
             <div className="col-span-2"><Dato titulo="Correo">{candidato.email}</Dato></div>
           </dl>
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-            {candidato.cv_url ? (
-              <a href={candidato.cv_url} target="_blank" rel="noreferrer" className="font-semibold text-orange-700 hover:underline">Ver currículum</a>
-            ) : (
-              <span className="text-gray-600">Sin currículum adjunto</span>
-            )}
+            <EnlaceCv candidato={candidato} sinCv={<span className="text-gray-600">Sin currículum adjunto</span>}>
+              {(url) => <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-orange-700 hover:underline">Ver currículum</a>}
+            </EnlaceCv>
             {candidato.drive_folder_url && (
               <a href={candidato.drive_folder_url} target="_blank" rel="noreferrer" className="font-semibold text-orange-700 hover:underline">Carpeta en Drive</a>
             )}

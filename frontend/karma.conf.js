@@ -34,6 +34,8 @@ module.exports = function (config) {
       },
       module: {
         rules: [
+          // Equivalente al `?raw` de Vite (docs/openapi.yaml en /api-docs).
+          { resourceQuery: /raw/, type: 'asset/source' },
           {
             test: /\.jsx?$/,
             exclude: /node_modules/,

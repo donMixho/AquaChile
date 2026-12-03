@@ -1,0 +1,962 @@
+openapi: 3.0.3
+info:
+  title: AquaChile · API de Reclutamiento y Selección
+  version: 1.0.0
+  description: |
+    API del sistema de Gestión y Evaluación Psicolaboral. El backend es Supabase:
+    PostgREST (`/rest/v1`), funciones SQL (`/rest/v1/rpc`), Storage (`/storage/v1`),
+    Auth (`/auth/v1`) y Edge Functions (`/functions/v1`).
+
+    Toda petición envía la cabecera `apikey` (clave pública `anon`). Las operaciones internas
+    exigen además `Authorization: Bearer <JWT>` de un usuario con perfil activo.
+
+    El acceso se aplica en la base con Row Level Security (RLS). Una lectura sin permiso
+    normalmente responde `200` con una lista vacía, no `403`.
+
+    La clave `service_role` nunca se usa desde el navegador.
+servers:
+  - url: https://{proyecto}.supabase.co
+    description: Proyecto Supabase
+    variables:
+      proyecto:
+        default: tu-proyecto
+security:
+  - apiKey: []
+    bearerAuth: []
+tags:
+  - name: Autenticación
+    description: Obtención y cierre de sesión (Supabase Auth).
+  - name: Ofertas (público)
+    description: Portal de ofertas laborales, sin iniciar sesión.
+  - name: Postulación (público)
+    description: Subida de CV y registro de postulaciones.
+  - name: Solicitudes
+    description: Administración de solicitudes de cargo y ofertas.
+  - name: Candidatos
+    description: Consulta y gestión de postulantes y sus CV.
+  - name: Evaluaciones
+    description: Entrevistas psicolaborales.
+  - name: Equipo y auditoría
+    description: Perfiles del equipo, gestión de accesos y registro de auditoría.
+  - name: Asistente IA
+    description: Edge Function de apoyo orientativo. No toma decisiones.
+  - name: Integración Google Drive
+    description: Webhook opcional de Google Apps Script.
+
+paths:
+  /auth/v1/token:
+    post:
+      tags: [Autenticación]
+      summary: Iniciar sesión y obtener el JWT
+      operationId: iniciarSesion
+      security:
+        - apiKey: []
+      parameters:
+        - name: grant_type
+          in: query
+          required: true
+          schema: { type: string, enum: [password] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+            example: { email: reclutador@aquachile.cl, password: '********' }
+      responses:
+        '200':
+          description: Sesión creada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sesion' }
+              example:
+                access_token: eyJhbGciOi...
+                token_type: bearer
+                expires_in: 3600
+                user: { id: 7f1c..., app_metadata: { rol: reclutador } }
+        '400':
+          description: Credenciales incorrectas o correo sin confirmar.
+        '401': { $ref: '#/components/responses/ClaveInvalida' }
+        '429':
+          description: Demasiados intentos.
+
+  /auth/v1/logout:
+    post:
+      tags: [Autenticación]
+      summary: Cerrar sesión
+      operationId: cerrarSesion
+      responses:
+        '204': { description: Sesión cerrada. }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+
+  /rest/v1/solicitudes:
+    get:
+      tags: [Ofertas (público), Solicitudes]
+      summary: Listar ofertas publicadas o consultar solicitudes
+      description: |
+        Sin sesión (`anon`), la política RLS solo devuelve ofertas publicadas y no cerradas; el
+        portal filtra además con `publicada=eq.true&estado=neq.Cerrada`. Con sesión se leen todas.
+        Para una sola, filtrar con `id=eq.{id}`.
+      operationId: listarSolicitudes
+      security:
+        - apiKey: []
+        - apiKey: []
+          bearerAuth: []
+      parameters:
+        - { $ref: '#/components/parameters/select' }
+        - { $ref: '#/components/parameters/idEq' }
+        - name: publicada
+          in: query
+          schema: { type: string, example: eq.true }
+        - name: estado
+          in: query
+          schema: { type: string, example: neq.Cerrada }
+        - name: order
+          in: query
+          schema: { type: string, example: publicada_en.desc }
+      responses:
+        '200':
+          description: Lista de solicitudes.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Solicitud' }
+              example:
+                - id: 1
+                  titulo: Reposición turno noche planta
+                  cargo: Operario de Procesos
+                  familia_cargo: Operaciones
+                  vacantes: 3
+                  estado: Abierta
+                  ubicacion: Puerto Montt, Región de Los Lagos
+                  modalidad: Presencial
+                  sueldo_min: 600000
+                  sueldo_max: 750000
+                  publicada: true
+        '400': { $ref: '#/components/responses/PeticionInvalida' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+    post:
+      tags: [Solicitudes]
+      summary: Crear una solicitud u oferta
+      operationId: crearSolicitud
+      x-roles: [admin, reclutador]
+      parameters:
+        - { $ref: '#/components/parameters/prefer' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SolicitudEntrada' }
+            example:
+              titulo: Refuerzo mantención mecánica
+              cargo: Técnico en Mantención
+              familia_cargo: Mantenimiento
+              vacantes: 1
+              estado: Abierta
+              ubicacion: Quellón
+              modalidad: Presencial
+              funciones: "Mantención preventiva\nRegistro de fallas"
+              requisitos: Título técnico mecánico
+              publicada: true
+      responses:
+        '201':
+          description: Creada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Solicitud' }
+        '400': { $ref: '#/components/responses/PeticionInvalida' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+    patch:
+      tags: [Solicitudes]
+      summary: Editar, publicar o despublicar
+      description: |
+        `publicada_en` la fija la base. No hay política de borrado: las solicitudes no se
+        eliminan, se despublican.
+      operationId: actualizarSolicitud
+      x-roles: [admin, reclutador]
+      parameters:
+        - { $ref: '#/components/parameters/idEqRequerido' }
+        - { $ref: '#/components/parameters/prefer' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SolicitudEntrada' }
+            examples:
+              publicar:
+                summary: Publicar en el portal
+                value: { publicada: true }
+              despublicar:
+                summary: Retirar del portal
+                value: { publicada: false }
+      responses:
+        '200':
+          description: Actualizada.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Solicitud' }
+        '400': { $ref: '#/components/responses/PeticionInvalida' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '406': { $ref: '#/components/responses/SinFilas' }
+
+  /rest/v1/rpc/postular_a_oferta:
+    post:
+      tags: [Postulación (público)]
+      summary: Registrar una postulación (RPC)
+      description: |
+        Función `SECURITY DEFINER`: valida en la base la oferta, el nombre, el RUT (módulo 11),
+        el correo, el teléfono y que el CV exista en el bucket `cvs`. Crea el candidato en estado
+        `Pendiente`, vinculado a la oferta. Un RUT solo puede registrarse una vez.
+        El CV se sube antes con `POST /storage/v1/object/cvs/postulaciones/{archivo}`.
+      operationId: postularAOferta
+      security:
+        - apiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PostulacionEntrada' }
+            example:
+              p_solicitud_id: 1
+              p_nombre: Andrea Muñoz Soto
+              p_rut: 12.345.678-5
+              p_email: andrea@correo.cl
+              p_telefono: 9 9555 9205
+              p_cv_ruta: postulaciones/3f9a2b7c8d1e4f50a6b7c8d9e0f1a2b3.pdf
+              p_cv_texto: Experiencia en planta de proceso...
+      responses:
+        '200':
+          description: Postulación registrada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostulacionSalida' }
+              example: { id: '31', token: 5d0f6c1e-9a2b-4f3c-8d7e-1a2b3c4d5e6f }
+        '400':
+          description: Regla de negocio incumplida (código `P0001`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorPostgrest' }
+              example: { code: P0001, message: Ya existe una postulación registrada con este RUT. }
+        '401': { $ref: '#/components/responses/ClaveInvalida' }
+        '404':
+          description: La función no existe (`PGRST202`); falta `docs/migracion_portal_ofertas.sql`.
+
+  /rest/v1/rpc/vincular_carpeta_postulacion:
+    post:
+      tags: [Postulación (público)]
+      summary: Guardar el enlace de la carpeta Drive (RPC)
+      description: Solo actúa con el `token` de esa postulación y si aún no tiene carpeta.
+      operationId: vincularCarpetaPostulacion
+      security:
+        - apiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_id, p_token, p_url]
+              properties:
+                p_id: { type: string }
+                p_token: { type: string, format: uuid }
+                p_url: { type: string, format: uri, description: Debe comenzar con https://drive.google.com/ }
+            example:
+              p_id: '31'
+              p_token: 5d0f6c1e-9a2b-4f3c-8d7e-1a2b3c4d5e6f
+              p_url: https://drive.google.com/drive/folders/abc123
+      responses:
+        '204': { description: Procesada. Un token incorrecto no modifica ninguna fila. }
+        '400': { description: Enlace de carpeta no válido. }
+        '401': { $ref: '#/components/responses/ClaveInvalida' }
+
+  /rest/v1/rpc/rut_valido:
+    post:
+      tags: [Postulación (público)]
+      summary: Validar un RUT chileno (RPC)
+      operationId: rutValido
+      security:
+        - apiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_rut: { type: string }
+            example: { p_rut: 12.345.678-5 }
+      responses:
+        '200':
+          description: Resultado de la validación módulo 11.
+          content:
+            application/json:
+              schema: { type: boolean }
+              example: true
+        '401': { $ref: '#/components/responses/ClaveInvalida' }
+
+  /storage/v1/object/cvs/postulaciones/{archivo}:
+    post:
+      tags: [Postulación (público)]
+      summary: Subir el CV de una postulación (bucket privado cvs)
+      description: |
+        PDF, DOC o DOCX de hasta 5 MB. Storage puede responder HTTP `400` e indicar el código
+        real (403, 409, 413, 415) en `statusCode`.
+      operationId: subirCvPostulacion
+      security:
+        - apiKey: []
+      parameters:
+        - { $ref: '#/components/parameters/archivoCv' }
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema: { type: string, format: binary }
+          application/msword:
+            schema: { type: string, format: binary }
+          application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Archivo guardado.
+          content:
+            application/json:
+              example: { Key: cvs/postulaciones/3f9a2b7c8d1e4f50a6b7c8d9e0f1a2b3.pdf }
+        '400':
+          description: Nombre, tipo o tamaño no permitido, o archivo ya existente.
+          content:
+            application/json:
+              example: { statusCode: '415', error: invalid_mime_type, message: mime type not supported }
+        '401': { $ref: '#/components/responses/ClaveInvalida' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+
+  /storage/v1/object/sign/cvs/postulaciones/{archivo}:
+    post:
+      tags: [Candidatos]
+      summary: Obtener un enlace temporal para abrir un CV privado
+      operationId: firmarCv
+      x-roles: [admin, reclutador, operaciones]
+      parameters:
+        - { $ref: '#/components/parameters/archivoCv' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expiresIn: { type: integer, description: Segundos de vigencia. }
+            example: { expiresIn: 3600 }
+      responses:
+        '200':
+          description: Enlace firmado.
+          content:
+            application/json:
+              example: { signedURL: /object/sign/cvs/postulaciones/3f9a...pdf?token=eyJ... }
+        '400': { description: El archivo no existe o el usuario no tiene acceso. }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+
+  /storage/v1/object/curriculums/{archivo}:
+    post:
+      tags: [Candidatos]
+      summary: Subir un CV registrado internamente (bucket curriculums)
+      description: Usado por «Nuevo candidato». Este bucket entrega URL pública, a diferencia de `cvs`.
+      operationId: subirCvInterno
+      x-roles: [reclutador]
+      parameters:
+        - name: archivo
+          in: path
+          required: true
+          schema: { type: string, example: 123456785-1796320000000.pdf }
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema: { type: string, format: binary }
+      responses:
+        '200': { description: Archivo guardado. }
+        '400': { description: Archivo rechazado por Storage. }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+
+  /rest/v1/candidatos:
+    get:
+      tags: [Candidatos]
+      summary: Listar o consultar candidatos
+      description: |
+        La base permite leer a cualquier usuario con perfil activo. La restricción de Operaciones
+        a candidatos `Apto` la aplican la interfaz y el Asistente IA.
+      operationId: listarCandidatos
+      x-roles: [admin, reclutador, operaciones]
+      parameters:
+        - { $ref: '#/components/parameters/select' }
+        - { $ref: '#/components/parameters/idEq' }
+        - name: order
+          in: query
+          schema: { type: string, example: created_at.desc }
+      responses:
+        '200':
+          description: Lista de candidatos.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Candidato' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+    post:
+      tags: [Candidatos]
+      summary: Registrar un candidato
+      operationId: crearCandidato
+      x-roles: [admin, reclutador]
+      parameters:
+        - { $ref: '#/components/parameters/prefer' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CandidatoEntrada' }
+            example:
+              nombre_completo: Valentina Muñoz Araya
+              rut: 12.345.678-5
+              cargo: Operario de Procesos
+              familia_cargo: Operaciones
+              email: valentina@correo.cl
+              telefono: 9 9555 9205
+      responses:
+        '201':
+          description: Creado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Candidato' }
+        '400': { $ref: '#/components/responses/PeticionInvalida' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+    patch:
+      tags: [Candidatos]
+      summary: Editar, cambiar estado, asignar o decidir
+      description: |
+        Los triggers limitan columnas: solo admin asigna responsable y solicitud; Operaciones solo
+        modifica las columnas de decisión de candidatos `Apto`; descartar exige motivo.
+      operationId: actualizarCandidato
+      x-roles: [admin, reclutador, operaciones]
+      parameters:
+        - { $ref: '#/components/parameters/idEqRequerido' }
+        - { $ref: '#/components/parameters/prefer' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CandidatoCambios' }
+            examples:
+              estado:
+                summary: Reclutador cambia el estado
+                value: { estado: Apto }
+              asignacion:
+                summary: Admin asigna responsable y solicitud
+                value: { reclutador_id: 7f1c2d3e-0000-4000-8000-000000000001, solicitud_id: 1 }
+              decision:
+                summary: Operaciones descarta
+                value: { decision_operaciones: Descartado, motivo_decision: No acepta turnos de noche. }
+      responses:
+        '200':
+          description: Actualizado.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Candidato' }
+        '400': { $ref: '#/components/responses/PeticionInvalida' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '406': { $ref: '#/components/responses/SinFilas' }
+    delete:
+      tags: [Candidatos]
+      summary: Eliminar un candidato
+      description: Si RLS no lo permite, responde sin error y sin filas eliminadas.
+      operationId: eliminarCandidato
+      x-roles: [admin]
+      parameters:
+        - { $ref: '#/components/parameters/idEqRequerido' }
+        - { $ref: '#/components/parameters/prefer' }
+      responses:
+        '200': { description: Filas eliminadas (lista vacía si no hubo permiso). }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+
+  /rest/v1/evaluaciones:
+    get:
+      tags: [Evaluaciones]
+      summary: Consultar entrevistas
+      description: Operaciones solo recibe entrevistas de candidatos `Apto` (RLS).
+      operationId: listarEvaluaciones
+      x-roles: [admin, reclutador, operaciones]
+      parameters:
+        - { $ref: '#/components/parameters/select' }
+        - name: candidato_id
+          in: query
+          schema: { type: string, example: 'in.(4,5,9)' }
+      responses:
+        '200':
+          description: Lista de entrevistas.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Evaluacion' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+    post:
+      tags: [Evaluaciones]
+      summary: Guardar borrador o finalizar (upsert)
+      description: Una fila por candidato. Usar `Prefer resolution=merge-duplicates`.
+      operationId: guardarEvaluacion
+      x-roles: [admin, reclutador]
+      parameters:
+        - name: on_conflict
+          in: query
+          required: true
+          schema: { type: string, enum: [candidato_id] }
+        - { $ref: '#/components/parameters/prefer' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Evaluacion' }
+            example:
+              candidato_id: 4
+              modalidad: Videollamada
+              enlace_reunion: https://meet.google.com/abc-defg-hij
+              respuestas: { experiencia: Tres años en planta, comunicacion: 4, equipo: 5, adaptacion: 4 }
+              observaciones: Buena disposición a turnos.
+              resultado: Apto
+              estado: finalizada
+      responses:
+        '200': { description: Actualizada. }
+        '201': { description: Creada. }
+        '400': { $ref: '#/components/responses/PeticionInvalida' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+
+  /rest/v1/perfiles:
+    get:
+      tags: [Equipo y auditoría]
+      summary: Listar perfiles del equipo
+      description: El admin ve a todo el equipo; los demás solo su propio perfil.
+      operationId: listarPerfiles
+      x-roles: [admin, reclutador, operaciones]
+      parameters:
+        - name: order
+          in: query
+          schema: { type: string, example: nombre.asc }
+      responses:
+        '200':
+          description: Perfiles visibles.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Perfil' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+
+  /rest/v1/log_auditoria:
+    get:
+      tags: [Equipo y auditoría]
+      summary: Consultar el registro de auditoría
+      description: Solo lectura para un admin activo. Se escribe únicamente por triggers.
+      operationId: listarAuditoria
+      x-roles: [admin]
+      parameters:
+        - name: order
+          in: query
+          schema: { type: string, example: creado_en.desc }
+        - name: limit
+          in: query
+          schema: { type: integer, example: 200 }
+      responses:
+        '200':
+          description: Movimientos (lista vacía si el usuario no es admin).
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/RegistroAuditoria' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+
+  /functions/v1/admin-usuarios:
+    post:
+      tags: [Equipo y auditoría]
+      summary: Invitar personas y cambiar su estado o rol (Edge Function)
+      operationId: adminUsuarios
+      x-roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccionEquipo' }
+            examples:
+              invitar:
+                summary: Invitar por correo
+                value: { accion: invitar, nombre: Camila Rojas, email: camila.rojas@aquachile.cl, rol: reclutador }
+              cambiarEstado:
+                summary: Dejar inactiva a una persona
+                value: { accion: cambiar_estado, id: 7f1c2d3e-0000-4000-8000-000000000001, estado: inactivo }
+              cambiarRol:
+                summary: Cambiar el rol
+                value: { accion: cambiar_rol, id: 7f1c2d3e-0000-4000-8000-000000000001, rol: operaciones }
+      responses:
+        '200':
+          description: Acción aplicada.
+          content:
+            application/json:
+              example:
+                ok: true
+                perfil: { id: 7f1c2d3e-0000-4000-8000-000000000001, nombre: Camila Rojas, rol: reclutador, estado: activo }
+        '400':
+          description: Datos inválidos o acción no permitida sobre la propia cuenta.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorFuncion' }
+              example: { error: Ingresa un correo válido. }
+        '401':
+          description: Sesión no válida.
+          content:
+            application/json:
+              example: { error: Sesión no válida. }
+        '403':
+          description: Quien llama no es un administrador activo.
+          content:
+            application/json:
+              example: { error: Solo un administrador activo puede gestionar el equipo. }
+        '404': { description: La persona no existe. }
+        '500': { description: Error interno. }
+
+  /functions/v1/asistente-candidatos:
+    post:
+      tags: [Asistente IA]
+      summary: Consultar al Asistente de selección (Edge Function)
+      description: |
+        Filtra los datos por rol antes de llamar al modelo (Operaciones solo recibe `Apto`) y no
+        envía las columnas RUT, teléfono ni correo (el texto de un CV puede contenerlos).
+        La respuesta es orientativa: indica criterios y limitaciones y requiere revisión humana.
+      operationId: consultarAsistente
+      x-roles: [admin, reclutador, operaciones]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConsultaAsistente' }
+            example:
+              mensaje: Candidatos con experiencia en planta
+              historial: []
+      responses:
+        '200':
+          description: Respuesta del asistente.
+          content:
+            application/json:
+              example:
+                respuesta: |
+                  Valentina Muñoz — Operario de Procesos (Apto) [CANDIDATO:4]
+                  Criterios utilizados: experiencia declarada y estado del proceso.
+                  Limitaciones: basado únicamente en antecedentes registrados.
+                  Requiere revisión humana obligatoria antes de cualquier decisión.
+        '400':
+          description: Consulta vacía.
+          content:
+            application/json:
+              example: { error: Escribe una consulta. }
+        '401':
+          description: Sesión no válida.
+          content:
+            application/json:
+              example: { error: Sesión no válida. }
+        '403':
+          description: Perfil inactivo o rol sin acceso.
+          content:
+            application/json:
+              example: { error: Tu acceso está inactivo. }
+        '500': { description: No se pudieron leer los datos o error interno. }
+        '502': { description: El proveedor del modelo respondió con error. }
+        '503':
+          description: Falta el secreto `LLM_API_KEY`.
+          content:
+            application/json:
+              example: { error: El asistente aún no está configurado (falta LLM_API_KEY). }
+        '504': { description: El modelo no respondió a tiempo. }
+
+  /macros/s/{deploymentId}/exec:
+    servers:
+      - url: https://script.google.com
+    post:
+      tags: [Integración Google Drive]
+      summary: Crear carpeta, subir informe o enviarlo por correo
+      description: |
+        Opcional (`VITE_GOOGLE_DRIVE_WEBHOOK_URL`). Se envía como `text/plain` con un JSON.
+        Sin `accion` crea la carpeta del candidato.
+      operationId: webhookDrive
+      security: []
+      parameters:
+        - name: deploymentId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema: { type: string }
+            examples:
+              crearCarpeta:
+                summary: Crear carpeta
+                value: '{"rut":"12.345.678-5","nombre":"Andrea Soto_31","nombreCarpeta":"12.345.678-5 - Andrea Soto_31"}'
+              subirInforme:
+                summary: Subir informe PDF
+                value: '{"accion":"subir_informe","folderUrl":"https://drive.google.com/drive/folders/abc","nombreArchivo":"Informe.pdf","pdfBase64":"JVBERi0..."}'
+              enviarInforme:
+                summary: Enviar informe al candidato
+                value: '{"accion":"enviar_informe","email":"andrea@correo.cl","nombre":"Andrea Soto","decision":"Seleccionado","folderUrl":"https://drive.google.com/drive/folders/abc","nombreArchivo":"Informe.pdf","pdfBase64":"JVBERi0..."}'
+      responses:
+        '200':
+          description: Apps Script responde 200 también ante errores; revisar `success`.
+          content:
+            application/json:
+              example: { success: true, folderUrl: https://drive.google.com/drive/folders/abc }
+
+components:
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: apikey
+      description: Clave pública `anon` del proyecto.
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token de la sesión de Supabase Auth. El rol viaja en `app_metadata.rol`.
+
+  parameters:
+    select:
+      name: select
+      in: query
+      schema: { type: string, example: '*' }
+    idEq:
+      name: id
+      in: query
+      schema: { type: string, example: eq.1 }
+    idEqRequerido:
+      name: id
+      in: query
+      required: true
+      description: Filtro obligatorio de la fila a modificar.
+      schema: { type: string, example: eq.1 }
+    prefer:
+      name: Prefer
+      in: header
+      schema: { type: string, example: return=representation }
+    archivoCv:
+      name: archivo
+      in: path
+      required: true
+      description: 32 caracteres hexadecimales y extensión pdf, doc o docx.
+      schema:
+        type: string
+        pattern: '^[0-9a-f]{32}\.(pdf|doc|docx)$'
+        example: 3f9a2b7c8d1e4f50a6b7c8d9e0f1a2b3.pdf
+
+  responses:
+    PeticionInvalida:
+      description: Petición mal formada o regla de la base incumplida.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorPostgrest' }
+          example: { code: '23514', message: violates check constraint }
+    ClaveInvalida:
+      description: Falta la cabecera `apikey` o no es válida.
+      content:
+        application/json:
+          example: { message: Invalid API key }
+    NoAutenticado:
+      description: JWT ausente, inválido o expirado.
+      content:
+        application/json:
+          example: { code: PGRST301, message: JWT expired }
+    Prohibido:
+      description: RLS o un trigger rechazan la operación (`42501`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorPostgrest' }
+          example: { code: '42501', message: new row violates row-level security policy }
+    SinFilas:
+      description: Con respuesta de un solo objeto, ninguna fila fue afectada (`PGRST116`).
+    Conflicto:
+      description: Valor duplicado (`23505`) o registros asociados (`23503`).
+
+  schemas:
+    Sesion:
+      type: object
+      properties:
+        access_token: { type: string }
+        token_type: { type: string }
+        expires_in: { type: integer }
+        user: { type: object }
+    ErrorPostgrest:
+      type: object
+      properties:
+        code: { type: string }
+        message: { type: string }
+        details: { type: string, nullable: true }
+        hint: { type: string, nullable: true }
+    ErrorFuncion:
+      type: object
+      properties:
+        error: { type: string }
+    SolicitudEntrada:
+      type: object
+      properties:
+        titulo: { type: string }
+        cargo: { type: string }
+        familia_cargo: { type: string, description: Categoría de la oferta. }
+        vacantes: { type: integer, minimum: 1 }
+        estado: { type: string, enum: [Abierta, En proceso, Cerrada] }
+        descripcion: { type: string, nullable: true }
+        ubicacion: { type: string, nullable: true }
+        modalidad: { type: string, nullable: true, enum: [Presencial, Híbrida, Remota] }
+        funciones: { type: string, nullable: true, description: Un elemento por línea. }
+        requisitos: { type: string, nullable: true }
+        beneficios: { type: string, nullable: true }
+        sueldo_min: { type: integer, nullable: true, minimum: 0 }
+        sueldo_max: { type: integer, nullable: true, minimum: 0 }
+        publicada: { type: boolean }
+    Solicitud:
+      allOf:
+        - { $ref: '#/components/schemas/SolicitudEntrada' }
+        - type: object
+          properties:
+            id: { type: integer }
+            publicada_en: { type: string, format: date-time, nullable: true }
+            created_at: { type: string, format: date-time }
+    PostulacionEntrada:
+      type: object
+      required: [p_solicitud_id, p_nombre, p_rut, p_email, p_telefono, p_cv_ruta]
+      properties:
+        p_solicitud_id: { type: integer }
+        p_nombre: { type: string, minLength: 3, maxLength: 150 }
+        p_rut: { type: string, maxLength: 20 }
+        p_email: { type: string, format: email, maxLength: 100 }
+        p_telefono: { type: string, description: Móvil chileno de 9 dígitos. }
+        p_cv_ruta: { type: string }
+        p_cv_texto: { type: string, nullable: true, description: Se recorta a 6000 caracteres. }
+    PostulacionSalida:
+      type: object
+      properties:
+        id: { type: string }
+        token: { type: string, format: uuid }
+    CandidatoEntrada:
+      type: object
+      required: [nombre_completo, rut]
+      properties:
+        nombre_completo: { type: string }
+        rut: { type: string }
+        cargo: { type: string }
+        familia_cargo: { type: string }
+        email: { type: string, format: email }
+        telefono: { type: string, nullable: true }
+        cv_url: { type: string, nullable: true }
+        cv_texto: { type: string, nullable: true }
+        reclutador_id: { type: string, format: uuid, nullable: true }
+    CandidatoCambios:
+      type: object
+      properties:
+        nombre_completo: { type: string }
+        cargo: { type: string }
+        email: { type: string }
+        telefono: { type: string }
+        familia_cargo: { type: string }
+        estado: { type: string, enum: [Pendiente, En proceso, Apto, No apto] }
+        reclutador_id: { type: string, format: uuid, nullable: true }
+        solicitud_id: { type: integer, nullable: true }
+        decision_operaciones: { type: string, nullable: true, enum: [Seleccionado, Descartado] }
+        motivo_decision: { type: string, nullable: true }
+        drive_folder_url: { type: string, nullable: true }
+    Candidato:
+      allOf:
+        - { $ref: '#/components/schemas/CandidatoEntrada' }
+        - type: object
+          properties:
+            id: { type: integer }
+            estado: { type: string, enum: [Pendiente, En proceso, Apto, No apto] }
+            solicitud_id: { type: integer, nullable: true }
+            cv_ruta: { type: string, nullable: true, description: CV privado del portal (bucket cvs). }
+            drive_folder_url: { type: string, nullable: true }
+            decision_operaciones: { type: string, nullable: true, enum: [Seleccionado, Descartado] }
+            motivo_decision: { type: string, nullable: true }
+            decidido_por: { type: string, format: uuid, nullable: true }
+            decidido_en: { type: string, format: date-time, nullable: true }
+            created_at: { type: string, format: date-time }
+    Evaluacion:
+      type: object
+      required: [candidato_id]
+      properties:
+        candidato_id: { type: integer }
+        evaluador_id: { type: string, format: uuid, nullable: true }
+        modalidad: { type: string, enum: [Videollamada, Presencial] }
+        enlace_reunion: { type: string, nullable: true }
+        lugar: { type: string, nullable: true }
+        respuestas: { type: object, description: Ficha de la entrevista (JSON). }
+        observaciones: { type: string, nullable: true }
+        resultado: { type: string, nullable: true, enum: [Apto, No apto] }
+        estado: { type: string, enum: [borrador, finalizada] }
+        fecha_entrevista: { type: string, format: date, nullable: true }
+        actualizado_en: { type: string, format: date-time }
+    Perfil:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string }
+        email: { type: string, format: email }
+        rol: { type: string, enum: [admin, reclutador, operaciones] }
+        estado: { type: string, enum: [activo, ausente, inactivo] }
+    RegistroAuditoria:
+      type: object
+      properties:
+        id: { type: integer }
+        creado_en: { type: string, format: date-time }
+        usuario_id: { type: string, format: uuid, nullable: true }
+        usuario_email: { type: string, nullable: true }
+        rol: { type: string, nullable: true }
+        accion: { type: string, enum: [CREAR, ACTUALIZAR, ELIMINAR] }
+        tabla: { type: string }
+        registro_id: { type: string }
+        datos_antes: { type: object, nullable: true }
+        datos_despues: { type: object, nullable: true }
+    AccionEquipo:
+      type: object
+      required: [accion]
+      properties:
+        accion: { type: string, enum: [invitar, cambiar_estado, cambiar_rol] }
+        nombre: { type: string }
+        email: { type: string, format: email }
+        rol: { type: string, enum: [admin, reclutador, operaciones], description: 'Al invitar, solo reclutador u operaciones.' }
+        id: { type: string, format: uuid }
+        estado: { type: string, enum: [activo, ausente, inactivo] }
+    ConsultaAsistente:
+      type: object
+      required: [mensaje]
+      properties:
+        mensaje: { type: string, maxLength: 1000 }
+        historial:
+          type: array
+          maxItems: 8
+          items:
+            type: object
+            properties:
+              rol: { type: string, enum: [usuario, asistente] }
+              texto: { type: string }

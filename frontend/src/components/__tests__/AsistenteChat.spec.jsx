@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
 import AsistenteChat from '../AsistenteChat';
 import { supabase } from '../../services/supabaseClient';
 import { conRol } from '../../test/helpers';
@@ -93,6 +94,25 @@ describe('AsistenteChat', () => {
 
     expect(screen.queryByText('Respuesta de prueba')).toBeNull();
     expect(screen.getByRole('button', { name: 'Resumen de postulantes por cargo' })).toBeTruthy();
+  });
+
+  it('94. El aviso de revisión humana permanece visible, con criterios y limitaciones.', async () => {
+    spyOn(supabase.functions, 'invoke').and.resolveTo({ data: { respuesta: 'Respuesta de prueba' }, error: null });
+    const user = userEvent.setup();
+    mostrar('reclutador');
+    abrir();
+
+    await user.type(screen.getByLabelText('Escribe tu consulta'), 'hola');
+    await user.click(screen.getByRole('button', { name: 'Enviar' }));
+    await screen.findByText('Respuesta de prueba');
+
+    const aviso = screen.getByRole('note');
+    expect(aviso.textContent).toContain('No toma decisiones automáticas de contratación o descarte');
+    expect(aviso.textContent).toContain('Requiere revisión humana obligatoria');
+
+    await user.click(screen.getByText('Criterios y limitaciones'));
+    expect(aviso.textContent).toContain('experiencia declarada, estado del proceso, adecuación al cargo');
+    expect(aviso.textContent).toContain('no evalúa habilidades blandas no documentadas');
   });
 
   it('93. Se puede cerrar el panel.', () => {

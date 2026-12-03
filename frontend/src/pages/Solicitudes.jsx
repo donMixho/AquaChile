@@ -6,14 +6,15 @@ import { PERMISOS } from '../context/permisos';
 import BotonIcono from '../components/BotonIcono';
 import InsigniaSolicitud from '../components/InsigniaSolicitud';
 import ListaEvaluaciones from '../components/ListaEvaluaciones';
-import { IconoVer } from '../components/Iconos';
+import BotonPublicacion from '../components/BotonPublicacion';
+import { IconoEditar, IconoVer } from '../components/Iconos';
 
 const PESTANAS = [
   ['cargos', 'Solicitudes de cargo'],
   ['candidatos', 'Candidatos por evaluar']
 ];
 
-const ListaSolicitudes = () => {
+const ListaSolicitudes = ({ puedeGestionar }) => {
   const [solicitudes, setSolicitudes] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState('');
@@ -47,16 +48,17 @@ const ListaSolicitudes = () => {
             <th className="px-5 py-4">Vacantes</th>
             <th className="px-5 py-4">Fecha</th>
             <th className="px-5 py-4">Estado</th>
+            <th className="px-5 py-4">Portal</th>
             <th className="px-5 py-4 text-center">Acciones</th>
           </tr>
         </thead>
         <tbody>
           {cargando ? (
-            <tr><td colSpan="6" className="p-6 text-center text-gray-500">Cargando solicitudes...</td></tr>
+            <tr><td colSpan="7" className="p-6 text-center text-gray-500">Cargando solicitudes...</td></tr>
           ) : errorCarga ? (
-            <tr><td colSpan="6" role="alert" className="p-6 text-center text-red-700">{errorCarga}</td></tr>
+            <tr><td colSpan="7" role="alert" className="p-6 text-center text-red-700">{errorCarga}</td></tr>
           ) : solicitudes.length === 0 ? (
-            <tr><td colSpan="6" className="p-6 text-center text-gray-500">No hay solicitudes registradas.</td></tr>
+            <tr><td colSpan="7" className="p-6 text-center text-gray-500">No hay solicitudes registradas.</td></tr>
           ) : solicitudes.map((s) => (
             <tr key={s.id} className="border-b border-gray-100 text-sm">
               <td className="px-5 py-4 font-bold text-aqua-blue">{s.titulo}</td>
@@ -70,6 +72,19 @@ const ListaSolicitudes = () => {
               </td>
               <td className="px-5 py-4"><InsigniaSolicitud estado={s.estado} /></td>
               <td className="px-5 py-4">
+                <div className="flex flex-col items-start gap-1">
+                  <span className={`text-xs font-bold ${s.publicada ? 'text-green-800' : 'text-gray-600'}`}>
+                    {s.publicada ? 'Publicada' : 'No publicada'}
+                  </span>
+                  {puedeGestionar && (
+                    <BotonPublicacion
+                      solicitud={s}
+                      onCambio={(nueva) => setSolicitudes((lista) => lista.map((x) => (x.id === nueva.id ? nueva : x)))}
+                    />
+                  )}
+                </div>
+              </td>
+              <td className="px-5 py-4">
                 <div className="flex gap-1 justify-center">
                   <BotonIcono
                     icono={IconoVer}
@@ -77,6 +92,14 @@ const ListaSolicitudes = () => {
                     tono="gris"
                     to={`/solicitudes/${s.id}`}
                   />
+                  {puedeGestionar && (
+                    <BotonIcono
+                      icono={IconoEditar}
+                      etiqueta={`Editar la solicitud ${s.titulo}`}
+                      tono="azul"
+                      to={`/solicitudes/${s.id}/editar`}
+                    />
+                  )}
                 </div>
               </td>
             </tr>
@@ -142,7 +165,7 @@ const Solicitudes = () => {
         ))}
       </div>
 
-      {pestana === 'cargos' ? <ListaSolicitudes /> : <ListaEvaluaciones />}
+      {pestana === 'cargos' ? <ListaSolicitudes puedeGestionar={puedeCrear} /> : <ListaEvaluaciones />}
     </div>
   );
 };

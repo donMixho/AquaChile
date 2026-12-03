@@ -6,6 +6,7 @@ import { normalizarEstado, obtenerCandidatos } from '../services/candidatosServi
 import { obtenerSolicitudes } from '../services/solicitudesService';
 import Alerta from '../components/Alerta';
 import InsigniaEstado from '../components/InsigniaEstado';
+import BandejaMensajes from '../components/BandejaMensajes';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqua-orange';
@@ -104,6 +105,8 @@ const MiBandeja = () => {
       </header>
 
       {errorCarga && <Alerta>{errorCarga}</Alerta>}
+
+      <BandejaMensajes rol="reclutador" />
 
       <section aria-labelledby="t-entrevistar" className="flex flex-col gap-3">
         <h2 id="t-entrevistar" className="m-0 text-lg font-bold text-aqua-dark">Por entrevistar</h2>

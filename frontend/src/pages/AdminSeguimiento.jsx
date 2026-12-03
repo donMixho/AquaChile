@@ -14,6 +14,7 @@ import { PERMISOS } from '../context/permisos';
 import Alerta from '../components/Alerta';
 import InsigniaEstado from '../components/InsigniaEstado';
 import BotonInformePdf from '../components/BotonInformePdf';
+import EnlaceCv from '../components/EnlaceCv';
 import { IconoEliminar } from '../components/Iconos';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -409,13 +410,13 @@ const AdminSeguimiento = () => {
             </dl>
 
             <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-              {seleccionado.cv_url ? (
-                <a href={seleccionado.cv_url} target="_blank" rel="noreferrer" className="font-semibold text-orange-700 hover:underline">
-                  Ver currículum
-                </a>
-              ) : (
-                <span className="text-gray-600">Sin currículum adjunto</span>
-              )}
+              <EnlaceCv candidato={seleccionado} sinCv={<span className="text-gray-600">Sin currículum adjunto</span>}>
+                {(url) => (
+                  <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-orange-700 hover:underline">
+                    Ver currículum
+                  </a>
+                )}
+              </EnlaceCv>
               {seleccionado.drive_folder_url && (
                 <a href={seleccionado.drive_folder_url} target="_blank" rel="noreferrer" className="font-semibold text-orange-700 hover:underline">
                   Carpeta en Drive

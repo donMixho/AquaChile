@@ -81,6 +81,20 @@ const evaluaciones = [4, 5, 9, 11].map((id, i) => ({
   estado: 'finalizada'
 }));
 
+solicitudes.forEach((s, i) =>
+  Object.assign(s, {
+    publicada: true,
+    publicada_en: s.created_at,
+    ubicacion: ['Puerto Montt', 'Quellón', 'Puerto Chacabuco'][i],
+    modalidad: ['Presencial', 'Híbrida', 'Presencial'][i],
+    funciones: 'Operar las líneas de proceso\nControlar la calidad',
+    requisitos: 'Enseñanza media completa\nDisponibilidad para turnos',
+    beneficios: 'Bus de acercamiento\nCasino en planta',
+    sueldo_min: 600000 + i * 150000,
+    sueldo_max: 750000 + i * 150000
+  })
+);
+
 const TABLAS = { perfiles, solicitudes, candidatos, evaluaciones };
 
 // Imita la cadena de consultas de supabase-js lo justo para que la app funcione.
@@ -93,7 +107,11 @@ const consulta = (nombre) => {
       return q;
     },
     eq: (columna, valor) => {
-      filas = filas.filter((f) => f[columna] === valor);
+      filas = filas.filter((f) => String(f[columna]) === String(valor));
+      return q;
+    },
+    neq: (columna, valor) => {
+      filas = filas.filter((f) => f[columna] !== valor);
       return q;
     },
     in: (columna, valores) => {

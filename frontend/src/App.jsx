@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { PERMISOS, ROLES } from './context/permisos'
@@ -13,6 +14,11 @@ import Solicitudes from './pages/Solicitudes'
 import NuevoCandidato from './pages/NuevoCandidato'
 import NuevaSolicitud from './pages/NuevaSolicitud'
 import DetalleSolicitud from './pages/DetalleSolicitud'
+import PortalOfertas from './pages/PortalOfertas'
+import PostulacionPublica from './pages/PostulacionPublica'
+
+// Carga diferida: la especificación y el lector YAML no pesan en el resto de la aplicación.
+const ApiDocs = lazy(() => import('./pages/ApiDocs'))
 
 function App() {
   return (
@@ -21,6 +27,9 @@ function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/definir-contrasena" element={<DefinirContrasena />} />
+          <Route path="/ofertas" element={<PortalOfertas />} />
+          <Route path="/ofertas/:id/postular" element={<PostulacionPublica />} />
+          <Route path="/api-docs" element={<Suspense fallback={<p className="p-6">Cargando documentación...</p>}><ApiDocs /></Suspense>} />
 
           {/* Todo lo demás exige sesión; cada grupo exige además un permiso (ver context/permisos.js) */}
           <Route element={<ProtectedRoute />}>
@@ -43,6 +52,7 @@ function App() {
               </Route>
               <Route element={<ProtectedRoute permiso={PERMISOS.CREAR_SOLICITUD} />}>
                 <Route path="solicitudes/nueva" element={<NuevaSolicitud />} />
+                <Route path="solicitudes/:id/editar" element={<NuevaSolicitud />} />
               </Route>
 
               <Route element={<ProtectedRoute permiso={PERMISOS.VER_CANDIDATOS} />}>
