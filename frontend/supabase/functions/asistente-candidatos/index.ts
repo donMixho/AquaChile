@@ -45,6 +45,9 @@ class ErrorHttp extends Error {
   }
 }
 
+const limpiarSecreto = (valor: string | undefined) =>
+  String(valor ?? '').trim().replace(/^["']+|["']+$/g, '').replace(/^Bearer\s+/i, '').trim();
+
 const recortar = (valor: unknown, maximo: number) => {
   const texto = String(valor ?? '').replace(/\s+/g, ' ').trim();
   return texto.length > maximo ? `${texto.slice(0, maximo)}…` : texto;
@@ -80,7 +83,8 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
 
   try {
-    const apiKey = Deno.env.get('LLM_API_KEY');
+    // Limpia espacios, saltos de línea (\r de .env en Windows) y comillas que quedan al cargar el secreto.
+    const apiKey = limpiarSecreto(Deno.env.get('LLM_API_KEY'));
     if (!apiKey) throw new ErrorHttp('El asistente aún no está configurado (falta LLM_API_KEY).', 503);
 
     const url = Deno.env.get('SUPABASE_URL')!;
@@ -192,12 +196,15 @@ Deno.serve(async (req) => {
     const temporizador = setTimeout(() => controlador.abort(), TIEMPO_LLM_MS);
     let respuestaLlm: Response;
     try {
-      respuestaLlm = await fetch(Deno.env.get('LLM_API_URL') ?? 'https://api.openai.com/v1/chat/completions', {
+      respuestaLlm = await fetch(limpiarSecreto(Deno.env.get('LLM_API_URL')) || 'https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
-          model: Deno.env.get('LLM_MODEL') ?? 'gpt-4o-mini',
+          model: limpiarSecreto(Deno.env.get('LLM_MODEL')) || 'gpt-4o-mini',
           temperature: 0.2,
+          // Los modelos de razonamiento (p. ej. openai/gpt-oss-20b) consumen tokens pensando antes
+          // de responder; con un límite bajo agotan el presupuesto y devuelven contenido vacío.
+          max_tokens: 2048,
           messages: [
             { role: 'system', content: instrucciones(rol) },
             { role: 'system', content: `CONTEXTO JSON (única fuente de datos):\n${JSON.stringify(contexto)}` },
