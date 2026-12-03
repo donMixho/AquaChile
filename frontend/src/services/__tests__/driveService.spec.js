@@ -1,4 +1,4 @@
-import { enviarInformeCandidato, subirInformeDrive } from '../driveService';
+import { eliminarCarpetaDrive, enviarInformeCandidato, subirInformeDrive } from '../driveService';
 
 const datos = {
   rut: '12345678-5',
@@ -63,5 +63,24 @@ describe('driveService.enviarInformeCandidato', () => {
 
     window.fetch.and.resolveTo({ ok: true, json: () => Promise.resolve({ success: false }) });
     expect(await enviarInformeCandidato(envio)).toBeFalse();
+  });
+});
+
+describe('driveService.eliminarCarpetaDrive', () => {
+  it('pide al webhook enviar la carpeta a la papelera.', async () => {
+    const fetchEspia = spyOn(window, 'fetch').and.resolveTo({ ok: true, json: () => Promise.resolve({ success: true }) });
+
+    expect(await eliminarCarpetaDrive({ folderUrl: datos.folderUrl })).toBeTrue();
+    expect(JSON.parse(fetchEspia.calls.mostRecent().args[1].body)).toEqual({ accion: 'eliminar_carpeta', folderUrl: datos.folderUrl });
+  });
+
+  it('no llama a la red sin carpeta y nunca lanza.', async () => {
+    const fetchEspia = spyOn(window, 'fetch').and.rejectWith(new Error('sin red'));
+
+    expect(await eliminarCarpetaDrive({ folderUrl: null })).toBeFalse();
+    expect(fetchEspia).not.toHaveBeenCalled();
+    expect(await eliminarCarpetaDrive({ folderUrl: datos.folderUrl })).toBeFalse();
+    window.fetch.and.resolveTo({ ok: true, json: () => Promise.resolve({ success: false }) });
+    expect(await eliminarCarpetaDrive({ folderUrl: datos.folderUrl })).toBeFalse();
   });
 });

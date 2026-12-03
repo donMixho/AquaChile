@@ -135,11 +135,11 @@ const PostulacionPublica = () => {
                 </Campo>
               ))}
 
-              <Campo id="cv" etiqueta="Currículum (PDF, DOC o DOCX, máximo 5 MB)" error={errores.cv}>
+              <Campo id="cv" etiqueta="Currículum (PDF, máximo 5 MB)" error={errores.cv}>
                 <input
                   {...accesibilidad('cv', errores.cv)}
                   type="file"
-                  accept=".pdf,.doc,.docx"
+                  accept=".pdf,application/pdf"
                   onChange={elegirCv}
                   className={`${claseCampo(errores.cv)} file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-aqua-orange file:bg-transparent file:px-3 file:py-1 file:text-sm file:text-orange-700`}
                 />

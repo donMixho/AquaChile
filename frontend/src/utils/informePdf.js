@@ -253,19 +253,19 @@ export const construirInformePdf = (datos, logo = null) => {
     ['Pretensión de renta', pesos(ficha.renta)]
   ]);
 
-  // ---------- 4. Competencias ----------
-  seccion('4. Competencias (escala de 1 a 5)');
-  rejilla(
-    COMPETENCIAS.map(([clave, nombre]) => {
-      const nivel = Number(ficha[clave]);
-      return [nombre, nivel >= 1 && nivel <= 5 ? `${nivel} de 5 · ${NIVELES[nivel]}` : 'Sin evaluar'];
-    }),
-    3
-  );
-
-  // ---------- 5. Observaciones (solo versión interna) ----------
-  let numero = 5;
+  // ---------- 4-5. Competencias y observaciones (solo versión interna) ----------
+  // El candidato recibe solo el dictamen final: ni puntajes por competencia ni observaciones.
+  let numero = 4;
   if (!paraCandidato) {
+    seccion(`${numero}. Competencias (escala de 1 a 5)`);
+    rejilla(
+      COMPETENCIAS.map(([clave, nombre]) => {
+        const nivel = Number(ficha[clave]);
+        return [nombre, nivel >= 1 && nivel <= 5 ? `${nivel} de 5 · ${NIVELES[nivel]}` : 'Sin evaluar'];
+      }),
+      3
+    );
+    numero += 1;
     seccion(`${numero}. Observaciones del entrevistador`);
     parrafo(recortar(evaluacion.observaciones, MAX_OBSERVACIONES) || 'El entrevistador no registró observaciones.');
     numero += 1;

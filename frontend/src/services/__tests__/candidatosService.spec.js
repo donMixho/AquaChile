@@ -1,6 +1,6 @@
 import { supabase } from '../supabaseClient';
 import { crearCarpetaDrive } from '../driveService';
-import { obtenerCandidatos, crearCandidato, normalizarEstado, actualizarEstadoCandidato, obtenerCandidatoPorId, actualizarCandidato, eliminarCandidato, asignarCandidato } from '../candidatosService';
+import { obtenerCandidatos, crearCandidato, normalizarEstado, actualizarEstadoCandidato, obtenerCandidatoPorId, actualizarCandidato, eliminarCandidato, asignarCandidato, subirCurriculum } from '../candidatosService';
 
 describe('candidatosService (supabase simulado)', () => {
   it('29. obtenerCandidatos devuelve los datos de la consulta.', async () => {
@@ -367,5 +367,18 @@ describe('crearCandidato: responsable', () => {
 
     expect(await crearCandidato(datos, null, { reclutadorId: 'r1' })).toEqual({ id: 9 });
     expect(insert).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('candidatosService.subirCurriculum (validación de archivo)', () => {
+  it('rechaza archivos que no son PDF o superan 5 MB, sin llegar a Storage.', async () => {
+    const docx = new File(['x'], 'cv.docx', { type: 'application/msword' });
+    const disfrazado = new File(['x'], 'cv.pdf', { type: 'text/html' });
+    const grande = new File(['x'], 'cv.pdf', { type: 'application/pdf' });
+    Object.defineProperty(grande, 'size', { value: 5 * 1024 * 1024 + 1 });
+
+    await expectAsync(subirCurriculum(docx, '1-9')).toBeRejectedWithError(/PDF/);
+    await expectAsync(subirCurriculum(disfrazado, '1-9')).toBeRejectedWithError(/PDF/);
+    await expectAsync(subirCurriculum(grande, '1-9')).toBeRejectedWithError(/5 MB/);
   });
 });

@@ -12,6 +12,8 @@
  * Solicitud que envía el frontend (text/plain con JSON):
  *   { accion: 'subir_informe', folderUrl, nombreArchivo, pdfBase64, rut, nombre }
  *   { accion: 'enviar_informe', email, nombre, decision, folderUrl, nombreArchivo, pdfBase64 }
+ *     decision: 'Seleccionado' | 'Descartado' (Operaciones) | 'No apto' (al cerrar la entrevista)
+ *   { accion: 'eliminar_carpeta', folderUrl }   (activar con VITE_DRIVE_ELIMINAR_CARPETAS=true)
  * Respuesta: { success: true, fileUrl } o { success: false, error }
  *
  * Seguridad: el Web App debe estar "Cualquier persona", así que quien conozca la URL puede llamarlo.
@@ -31,6 +33,10 @@ function doPost(e) {
 
   if (datos.accion === 'enviar_informe') {
     return enviarInforme(datos);
+  }
+
+  if (datos.accion === 'eliminar_carpeta') {
+    return eliminarCarpeta(datos);
   }
 
   // ... aquí sigue tu código actual que crea la carpeta del candidato ...
@@ -82,20 +88,30 @@ function enviarInforme(datos) {
     MailApp.sendEmail({
       to: email,
       subject: 'AquaChile · Resultado de tu proceso de selección',
-      body: 'Hola ' + nombre + ',
-
-Te agradecemos tu participación en el proceso de selección de AquaChile. ' +
-        'Adjuntamos el informe final con el resultado (' + resultado + ') y su justificación.
-
-' +
+      body: 'Hola ' + nombre + ',\n\n' +
+        'Te agradecemos tu participación en el proceso de selección de AquaChile. ' +
+        'Adjuntamos el informe final con el resultado (' + resultado + ').\n\n' +
         'Tus datos se tratan solo para este proceso, según la Ley N° 19.628 y la Ley N° 21.719. ' +
-        'Puedes pedir acceso, rectificación o supresión escribiendo a Gestión de Personas.
-
-Saludos,
-Gestión de Personas · AquaChile',
+        'Puedes pedir acceso, rectificación o supresión escribiendo a Gestión de Personas.\n\n' +
+        'Saludos,\nGestión de Personas · AquaChile',
       attachments: [blob],
       name: 'AquaChile Gestión de Personas'
     });
+    return respuesta({ success: true });
+  } catch (error) {
+    return respuesta({ success: false, error: String(error.message || error) });
+  }
+}
+
+// Al eliminar un candidato desde la página: envía su carpeta a la PAPELERA de Drive (se puede
+// recuperar durante 30 días). Solo carpetas directamente dentro de la carpeta raíz de AquaChile.
+function eliminarCarpeta(datos) {
+  try {
+    var idCarpeta = (String(datos.folderUrl).match(/[-\w]{25,}/) || [])[0];
+    if (!idCarpeta) throw new Error('Datos incompletos');
+    var carpeta = DriveApp.getFolderById(idCarpeta);
+    if (!esHijaDeRaiz(carpeta)) throw new Error('Carpeta no permitida');
+    carpeta.setTrashed(true);
     return respuesta({ success: true });
   } catch (error) {
     return respuesta({ success: false, error: String(error.message || error) });

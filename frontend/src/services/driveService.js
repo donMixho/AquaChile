@@ -93,3 +93,33 @@ export const enviarInformeCandidato = async ({ email, nombre, decision, folderUr
     clearTimeout(temporizador);
   }
 };
+
+// Envía a la papelera de Drive la carpeta de un candidato eliminado. Solo actúa con
+// VITE_DRIVE_ELIMINAR_CARPETAS=true (el Apps Script debe tener la acción 'eliminar_carpeta', ver
+// docs/apps_script_informes.gs). Nunca lanza: devuelve true si la carpeta se envió a la papelera.
+export const eliminarCarpetaDrive = async ({ folderUrl }) => {
+  const url = import.meta.env.VITE_GOOGLE_DRIVE_WEBHOOK_URL;
+  if (!url || import.meta.env.VITE_DRIVE_ELIMINAR_CARPETAS !== 'true' || !folderUrl) {
+    return false;
+  }
+
+  const controlador = new AbortController();
+  const temporizador = setTimeout(() => controlador.abort(), TIEMPO_MAXIMO_MS);
+
+  try {
+    const respuesta = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ accion: 'eliminar_carpeta', folderUrl }),
+      signal: controlador.signal
+    });
+    if (!respuesta.ok) return false;
+
+    const { success } = await respuesta.json();
+    return success === true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(temporizador);
+  }
+};

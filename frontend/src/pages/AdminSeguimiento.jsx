@@ -9,6 +9,7 @@ import {
 } from '../services/candidatosService';
 import { ETIQUETAS_ESTADO, obtenerEquipo } from '../services/equipoService';
 import { obtenerSolicitudes } from '../services/solicitudesService';
+import { eliminarCarpetaDrive } from '../services/driveService';
 import { usePuede } from '../context/AuthContext';
 import { PERMISOS } from '../context/permisos';
 import Alerta from '../components/Alerta';
@@ -188,7 +189,14 @@ const AdminSeguimiento = () => {
     try {
       await eliminarCandidato(seleccionado.id);
       setCandidatos((lista) => lista.filter((c) => c.id !== seleccionado.id));
-      setAviso(`Se eliminó a ${seleccionado.nombre_completo}.`);
+      // La carpeta se borra solo después de eliminar el registro: si la base falla, Drive queda intacto.
+      const carpetaBorrada = seleccionado.drive_folder_url
+        ? await eliminarCarpetaDrive({ folderUrl: seleccionado.drive_folder_url })
+        : false;
+      setAviso(
+        `Se eliminó a ${seleccionado.nombre_completo}.` +
+          (carpetaBorrada ? ' Su carpeta de Drive se envió a la papelera.' : '')
+      );
       elegir(null);
     } catch (error) {
       setErrorEliminar(error?.message ?? 'No se pudo eliminar el candidato.');

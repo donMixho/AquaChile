@@ -174,14 +174,23 @@ export const eliminarCandidato = async (id) => {
 
 const BUCKET_CV = 'curriculums';
 
+const TAMANO_MAX_CV = 5 * 1024 * 1024;
+
 export const subirCurriculum = async (archivo, rut) => {
-  const extension = archivo.name.split('.').pop().toLowerCase();
+  // Defensa en profundidad: aunque la pantalla ya valida, el servicio rechaza todo lo que no sea PDF.
+  const extension = String(archivo?.name ?? '').split('.').pop().toLowerCase();
+  if (extension !== 'pdf' || archivo.type !== 'application/pdf') {
+    throw new Error('El currículum debe ser un archivo PDF.');
+  }
+  if (!archivo.size || archivo.size > TAMANO_MAX_CV) {
+    throw new Error('El currículum debe pesar entre 1 byte y 5 MB.');
+  }
   const rutLimpio = (rut || 'sin-rut').replace(/[^0-9kK]/g, '');
-  const ruta = `${rutLimpio}-${Date.now()}.${extension}`;
+  const ruta = `${rutLimpio}-${Date.now()}.pdf`;
 
   const { error } = await supabase.storage
     .from(BUCKET_CV)
-    .upload(ruta, archivo, { contentType: archivo.type || undefined });
+    .upload(ruta, archivo, { contentType: 'application/pdf' });
 
   if (error) {
     throw error;

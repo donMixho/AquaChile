@@ -32,7 +32,7 @@ const montar = () =>
     { ruta: '/ofertas/4/postular' }
   );
 
-const cv = (nombre = 'cv.docx') => new File(['contenido'], nombre);
+const cv = (nombre = 'cv.pdf', type = 'application/pdf') => new File(['contenido'], nombre, { type });
 const campoCv = () => screen.getByLabelText(/Currículum/);
 
 const completar = async (user) => {
@@ -83,7 +83,14 @@ describe('PostulacionPublica', () => {
     montar();
     await screen.findByLabelText('RUT *');
 
-    await user.upload(campoCv(), cv('foto.png'));
+    await user.upload(campoCv(), cv('foto.png', 'image/png'));
+    expect(alertas()).toContain('Formato no permitido');
+
+    // Un ejecutable renombrado a .pdf se rechaza por su tipo MIME real.
+    await user.upload(campoCv(), cv('falso.pdf', 'application/x-msdownload'));
+    expect(alertas()).toContain('Formato no permitido');
+
+    await user.upload(campoCv(), cv('cv.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'));
     expect(alertas()).toContain('Formato no permitido');
 
     const pesado = cv('grande.pdf');
@@ -106,7 +113,7 @@ describe('PostulacionPublica', () => {
 
     expect((await screen.findByRole('status')).textContent).toContain('Postulación enviada');
     const ruta = upload.calls.mostRecent().args[0];
-    expect(ruta).toMatch(/^postulaciones\/[0-9a-f]{32}\.docx$/);
+    expect(ruta).toMatch(/^postulaciones\/[0-9a-f]{32}\.pdf$/);
     expect(rpc).toHaveBeenCalledWith('postular_a_oferta', jasmine.objectContaining({
       p_solicitud_id: 4, p_nombre: 'Andrea Soto', p_rut: '12.345.678-5',
       p_email: 'andrea@correo.cl', p_telefono: '9 9555 9205', p_cv_ruta: ruta

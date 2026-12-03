@@ -225,3 +225,81 @@ export const agendarEntrevista = async (datos, { config = configPorDefecto(), fe
     return { ok: true, modo: 'respaldo', evento, enlace, aviso: 'No se pudo contactar al calendario; usa el enlace manual.' };
   }
 };
+
+// --- Agendamiento desde la pantalla de entrevista: enlace prellenado + invitación .ics ---
+
+const DURACION_ENTREVISTA_MIN = 45;
+const LUGAR_POR_DEFECTO = 'Oficina AquaChile';
+
+const datosEvento = ({ candidatoNombre = '', candidatoEmail = '', cargo = '', fechaHora, modalidad = 'Videollamada', enlaceMeet = '', lugar = '' } = {}) => {
+  const inicio = new Date(fechaHora);
+  if (!fechaHora || Number.isNaN(inicio.getTime())) throw new Error('La fecha y hora de la entrevista no es válida.');
+  const fin = new Date(inicio.getTime() + DURACION_ENTREVISTA_MIN * 60000);
+  const presencial = String(modalidad).toLowerCase().includes('presencial');
+  const ubicacion = presencial ? (String(lugar).trim() || LUGAR_POR_DEFECTO) : (String(enlaceMeet).trim() || 'Google Meet');
+  const nombre = String(candidatoNombre).trim() || 'Candidato';
+  return {
+    inicio,
+    fin,
+    ubicacion,
+    email: String(candidatoEmail).trim(),
+    titulo: `Entrevista AquaChile - ${nombre}${cargo ? ` (${String(cargo).trim()})` : ''}`,
+    descripcion: [
+      `Entrevista psicolaboral con ${nombre}.`,
+      cargo ? `Cargo: ${String(cargo).trim()}` : '',
+      `Modalidad: ${presencial ? 'Presencial' : 'Videollamada'}`,
+      `${presencial ? 'Lugar' : 'Enlace'}: ${ubicacion}`,
+      `Duración estimada: ${DURACION_ENTREVISTA_MIN} minutos.`
+    ].filter(Boolean).join('\n')
+  };
+};
+
+export const generarEnlaceGoogleCalendar = (datos) => {
+  const e = datosEvento(datos);
+  const p = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: e.titulo,
+    dates: `${formatoGoogle(e.inicio)}/${formatoGoogle(e.fin)}`,
+    details: e.descripcion,
+    location: e.ubicacion
+  });
+  if (e.email) p.append('add', e.email);
+  return `https://calendar.google.com/calendar/render?${p.toString()}`;
+};
+
+// Texto escapado según RFC 5545 (barra invertida, punto y coma, coma y saltos de línea).
+const escaparIcs = (texto) => String(texto).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+
+export const generarIcsEntrevista = (datos, ahora = new Date()) => {
+  const e = datosEvento(datos);
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//AquaChile//Reclutamiento//ES',
+    'CALSCALE:GREGORIAN',
+    'METHOD:REQUEST',
+    'BEGIN:VEVENT',
+    `UID:entrevista-${e.inicio.getTime()}-${Math.random().toString(36).slice(2, 10)}@aquachile`,
+    `DTSTAMP:${formatoGoogle(ahora)}`,
+    `DTSTART:${formatoGoogle(e.inicio)}`,
+    `DTEND:${formatoGoogle(e.fin)}`,
+    `SUMMARY:${escaparIcs(e.titulo)}`,
+    `DESCRIPTION:${escaparIcs(e.descripcion)}`,
+    `LOCATION:${escaparIcs(e.ubicacion)}`,
+    ...(e.email ? [`ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=TRUE:mailto:${e.email}`] : []),
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\r\n');
+};
+
+export const descargarIcsEntrevista = (datos) => {
+  const blob = new Blob([generarIcsEntrevista(datos)], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'invitacion_entrevista_aquachile.ics';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+};

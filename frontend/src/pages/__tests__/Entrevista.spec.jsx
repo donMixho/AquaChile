@@ -98,6 +98,22 @@ describe('Reclutador: entrevista', () => {
     expect(screen.getByLabelText('Estudios').disabled).toBe(true);
   });
 
+  it('al finalizar como No apto envía al candidato el informe sin datos internos.', async () => {
+    simular({ base: { ...candidato, email: 'juan@correo.cl', drive_folder_url: 'https://drive.google.com/drive/folders/abc' } });
+    const fetchEspia = spyOn(window, 'fetch').and.resolveTo({ ok: true, json: () => Promise.resolve({ success: true }) });
+    verEntrevista();
+    await screen.findByRole('heading', { name: 'Juan Pérez González' });
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Observaciones y conclusiones' }), { target: { value: 'No acepta turnos.' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'No apto' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finalizar entrevista' }));
+
+    const envioCorreo = () =>
+      fetchEspia.calls.allArgs().map(([, op]) => JSON.parse(op?.body ?? '{}')).find((b) => b.accion === 'enviar_informe');
+    await esperar(() => envioCorreo(), { timeout: 4000 });
+    expect(envioCorreo()).toEqual(jasmine.objectContaining({ email: 'juan@correo.cl', decision: 'No apto' }));
+  });
+
   it('una entrevista ya finalizada se abre en solo lectura.', async () => {
     simular({
       base: { ...candidato, estado: 'No apto' },

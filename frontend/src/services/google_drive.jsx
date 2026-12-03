@@ -36,7 +36,7 @@ export async function subirInformeDrive(payload = {}, fetchImpl = fetch) {
   }
 }
 
-export { crearCarpetaDrive, enviarInformeCandidato } from './driveService';
+export { crearCarpetaDrive, eliminarCarpetaDrive, enviarInformeCandidato } from './driveService';
 export default {
   ...driveServiceOriginal,
   subirInformeDrive,

@@ -10,7 +10,7 @@ import { formatearNombre } from '../utils/nombre';
 const normalizarEmail = (valor) => valor.replace(/\s/g, '').toLowerCase();
 
 const TAMANO_MAX_CV = 5 * 1024 * 1024;
-const EXTENSIONES_CV = ['pdf', 'doc', 'docx'];
+const EXTENSIONES_CV = ['pdf'];
 
 const emailValido = (email) =>
   /^[^@\s]+@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(email);
@@ -41,8 +41,8 @@ const NuevoCandidato = () => {
     const archivo = e.target.files[0] ?? null;
     const extension = archivo?.name.split('.').pop().toLowerCase();
 
-    if (archivo && !EXTENSIONES_CV.includes(extension)) {
-      setErrorCv('Formato no permitido. Usa PDF, DOC o DOCX.');
+    if (archivo && (!EXTENSIONES_CV.includes(extension) || archivo.type !== 'application/pdf')) {
+      setErrorCv('Formato no permitido. Adjunta el currículum en PDF.');
       setArchivoCv(null);
       e.target.value = '';
     } else if (archivo && archivo.size > TAMANO_MAX_CV) {
@@ -342,7 +342,7 @@ const NuevoCandidato = () => {
             </label>
             <input
               type="file"
-              accept=".pdf,.doc,.docx"
+              accept=".pdf,application/pdf"
               onChange={handleCvChange}
               className="file:mr-3 file:rounded-md file:border file:border-aqua-orange file:bg-transparent file:px-3 file:py-1 file:text-sm file:text-aqua-orange file:cursor-pointer"
               style={{
@@ -357,7 +357,7 @@ const NuevoCandidato = () => {
               }}
             />
             <span style={{ color: '#6b7280', fontSize: '12px', display: 'block', marginTop: '4px' }}>
-              PDF, DOC o DOCX. Máximo 5 MB.
+              Solo PDF. Máximo 5 MB.
             </span>
             {errorCv && (
               <span style={{ color: '#b91c1c', fontSize: '12px', display: 'block', marginTop: '4px', fontWeight: 'bold' }}>

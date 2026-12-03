@@ -8,8 +8,9 @@ import Alerta from '../components/Alerta';
 import InsigniaEstado from '../components/InsigniaEstado';
 import EnlaceCv from '../components/EnlaceCv';
 import BlocNotasRapido from '../components/BlocNotasRapido';
-import { descargarInformePdf, prepararInformeParaSubir } from '../utils/informePdf';
-import { subirInformeDrive } from '../services/driveService';
+import { descargarInformePdf, prepararInformeParaSubir, VERSIONES } from '../utils/informePdf';
+import { enviarInformeCandidato, subirInformeDrive } from '../services/driveService';
+import { descargarIcsEntrevista, generarEnlaceGoogleCalendar } from '../services/google_calendar';
 
 const ESPERA_AUTOGUARDADO_MS = 1500;
 
@@ -208,6 +209,29 @@ const Entrevista = () => {
     }
   };
 
+  // Un candidato No apto no llega a Operaciones: se le avisa aquí, con el informe para el candidato
+  // (sin observaciones internas ni puntajes). Es un extra: si falla, la entrevista ya quedó cerrada.
+  const informarNoApto = async (datos) => {
+    try {
+      const informe = await prepararInformeParaSubir({
+        candidato: { ...candidato, estado: 'No apto' },
+        solicitud,
+        evaluador: nombreEvaluador,
+        evaluacion: { ...datos, resultado: 'No apto', finalizada: true },
+        version: VERSIONES.CANDIDATO
+      });
+      await enviarInformeCandidato({
+        email: candidato.email,
+        nombre: candidato.nombre_completo,
+        decision: 'No apto',
+        folderUrl: candidato.drive_folder_url,
+        ...informe
+      });
+    } catch {
+      // Sin correo no se bloquea nada.
+    }
+  };
+
   const finalizar = async () => {
     if (finalizando || finalizada) return;
     if (!resultado) {
@@ -223,6 +247,7 @@ const Entrevista = () => {
       setFinalizada(true);
       setSucio(false);
       guardarInformeEnDrive(finalizado);
+      if (resultado === 'No apto') informarNoApto(finalizado);
       
       // Redirección limpia tras 2 segundos para evitar pantalla en blanco
       setTimeout(() => {
@@ -277,6 +302,22 @@ const Entrevista = () => {
 
   const bloqueado = finalizada || finalizando;
   const enlaceValido = /^https?:\/\//i.test(enlace.trim());
+  // La hora se guarda junto a las respuestas (la columna fecha_entrevista es solo fecha).
+  const fechaHora = fecha && ficha.hora_entrevista ? `${fecha}T${ficha.hora_entrevista}` : '';
+  const cambiarFechaHora = (valor) => {
+    const [dia = '', hora = ''] = String(valor).split('T');
+    setFecha(dia || null);
+    cambiarContacto(setFicha, (f) => ({ ...f, hora_entrevista: hora }));
+  };
+  const datosCalendario = fechaHora && {
+    candidatoNombre: candidato?.nombre_completo,
+    candidatoEmail: candidato?.email,
+    cargo: candidato?.cargo,
+    fechaHora: new Date(fechaHora).toISOString(),
+    modalidad,
+    enlaceMeet: enlaceValido ? enlace.trim() : '',
+    lugar
+  };
   const estadoGuardado = {
     guardando: 'Guardando...',
     guardado: 'Borrador guardado',
@@ -396,6 +437,37 @@ const Entrevista = () => {
                 />
               </div>
             )}
+
+            <div>
+              <label htmlFor="fecha-hora" className={etiqueta}>Fecha y hora de la entrevista</label>
+              <input
+                id="fecha-hora"
+                type="datetime-local"
+                value={fechaHora}
+                disabled={bloqueado}
+                onChange={(e) => cambiarFechaHora(e.target.value)}
+                className={campo}
+              />
+              {datosCalendario && (
+                <div className="mt-3 flex flex-col gap-2">
+                  <a
+                    href={generarEnlaceGoogleCalendar(datosCalendario)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`inline-flex justify-center rounded-lg bg-aqua-dark px-4 py-2 text-sm font-bold text-white no-underline hover:bg-aqua-blue ${foco}`}
+                  >
+                    Agendar en Google Calendar
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => descargarIcsEntrevista(datosCalendario)}
+                    className={`cursor-pointer rounded-lg border border-aqua-blue bg-white px-4 py-2 text-sm font-bold text-aqua-blue hover:bg-aqua-light ${foco}`}
+                  >
+                    Descargar invitación (.ics)
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </aside>
 

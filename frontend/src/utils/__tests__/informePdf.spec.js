@@ -96,6 +96,15 @@ describe('informePdf', () => {
     expect(paraCandidato).toContain('Ley N° 19.628');
   });
 
+  it('la versión para el candidato omite los puntajes de competencias; la interna los mantiene.', () => {
+    const interno = textoDe(construirInformePdf({ candidato, evaluacion }));
+    const paraCandidato = textoDe(construirInformePdf({ candidato, evaluacion, version: VERSIONES.CANDIDATO }));
+
+    ['COMPETENCIAS', '4 de 5', '5 de 5', '3 de 5'].forEach((f) => expect(interno).toContain(f));
+    ['COMPETENCIAS', ' de 5', 'Muy alto'].forEach((f) => expect(paraCandidato).not.toContain(f));
+    ['APTO', 'Planta Calbuco', 'Ley N° 21.719'].forEach((f) => expect(paraCandidato).toContain(f));
+  });
+
   it('no falla con datos vacíos.', () => {
     expect(() => construirInformePdf({ candidato: {}, evaluacion: {} })).not.toThrow();
   });

@@ -101,7 +101,7 @@ export default {
 };
 
 // --- API modular (validación + modo respaldo) ---
-// Correos transaccionales vía Resend API. Sin VITE_RESEND_API_KEY retorna una respuesta simulada
+// Correos transaccionales vía Resend API. Sin clave en config retorna una respuesta simulada
 // controlada (simulado: true) para no romper el flujo en demo. En producción conviene mover la clave
 // a una Edge Function: toda variable VITE_ queda visible en el navegador.
 
@@ -110,7 +110,9 @@ const REMITENTE = 'AquaChile Reclutamiento <onboarding@resend.dev>';
 const emailValido = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email ?? '').trim());
 
 const configPorDefecto = () => ({
-  apiKey: import.meta.env?.VITE_RESEND_API_KEY ?? '',
+  // Nunca leer la clave de Resend desde VITE_*: Vite la incrustaría en el bundle público. Envíos
+  // reales deben ir por una Edge Function con la clave como secreto del servidor.
+  apiKey: '',
   remitente: import.meta.env?.VITE_RESEND_FROM ?? REMITENTE
 });
 
